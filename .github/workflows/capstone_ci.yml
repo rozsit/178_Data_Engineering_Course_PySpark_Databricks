@@ -1,0 +1,90 @@
+# Capstone CI/CD (5.07 lecke)
+#   lint   – ruff: stílus és formázás
+#   test   – pytest helyi Sparkkal (Java 17 + PySpark a GitHub gépén)
+#   deploy – ha a main-en fut (push vagy kézi indítás) és minden zöld: a Databricks Git folder frissítése
+name: capstone-ci
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "05_capstone/pipeline/**"
+      - ".github/workflows/capstone_ci.yml"
+  pull_request:
+    paths:
+      - "05_capstone/pipeline/**"
+  workflow_dispatch: # kézi indítás az Actions fülről
+
+permissions:
+  contents: read
+
+concurrency: # egyszerre csak egy futás ugyanarra a branchre
+  group: capstone-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: 05_capstone/pipeline
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check .
+      - run: ruff format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: 05_capstone/pipeline/pyproject.toml
+      - run: pip install "pyspark==4.0.*" pytest
+      - run: pytest -v
+
+  deploy:
+    needs: [lint, test]
+    # push vagy kézi indítás a main-en (PR-nál nem)
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: . # itt nincs checkout, így a pipeline mappa sem létezik
+    steps:
+      - name: Databricks Git folder frissítése (pull a main-re)
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          DATABRICKS_REPO_ID: ${{ secrets.DATABRICKS_REPO_ID }}
+        run: |
+          # Ellenőrzés: megvannak-e a secretek, és jó-e a formátumuk (az értékeket nem írjuk ki)
+          host="$(echo -n "$DATABRICKS_HOST" | tr -d '[:space:]')"
+          host="${host%/}"
+          repo_id="$(echo -n "$DATABRICKS_REPO_ID" | tr -d '[:space:]')"
+          # Ha egyik secret sincs beállítva (pl. fork), a deployt kihagyjuk – a lint és a test így is lefut
+          if [ -z "$host" ] && [ -z "$repo_id" ] && [ -z "$DATABRICKS_TOKEN" ]; then
+            echo "::warning::Nincsenek Databricks secretek beállítva – a deploy kimarad."
+            exit 0
+          fi
+          [ -n "$host" ]    || { echo "HIBA: a DATABRICKS_HOST secret üres vagy nincs beállítva"; exit 1; }
+          [ -n "$repo_id" ] || { echo "HIBA: a DATABRICKS_REPO_ID secret üres vagy nincs beállítva"; exit 1; }
+          [ -n "$DATABRICKS_TOKEN" ] || { echo "HIBA: a DATABRICKS_TOKEN secret üres vagy nincs beállítva"; exit 1; }
+          case "$host" in https://*) ;; *) echo "HIBA: a DATABRICKS_HOST nem https://-sel kezdődik"; exit 1 ;; esac
+          case "$repo_id" in *[!0-9]*) echo "HIBA: a DATABRICKS_REPO_ID nem csak számjegy"; exit 1 ;; esac
+
+          curl --fail-with-body -sS -X PATCH "$host/api/2.0/repos/$repo_id" \
+            -H "Authorization: Bearer $DATABRICKS_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{"branch": "main"}'

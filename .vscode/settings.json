@@ -1,0 +1,8 @@
+{
+    "python.analysis.extraPaths": [
+        "00_setup",
+        "04_pyspark",
+        "05_capstone/pipeline/src"
+    ],
+    "jupyter.notebookFileRoot": "${fileDirname}"
+}

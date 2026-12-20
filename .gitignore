@@ -1,0 +1,29 @@
+# Titkok
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+build/
+dist/
+
+# Generált adatok (a 00_setup/generate_data.py állítja elő)
+data/
+
+# Power BI (bináris, adatot és kapcsolati adatot tartalmaz)
+*.pbix
+
+# Spark / Delta helyi futás
+spark-warehouse/
+metastore_db/
+derby.log
+
+# Rendszer
+.DS_Store
+Thumbs.db

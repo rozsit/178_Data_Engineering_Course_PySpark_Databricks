@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maintenance_pipeline"
+version = "0.1.0"
+description = "Capstone: gyártási és karbantartási adatpipeline (Databricks, PySpark, Delta Lake)"
+requires-python = ">=3.10"
+# A PySpark és a Delta futásidőben a Databricksen adott, ezért itt nem függőség.
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pyspark==4.0.*",
+    "delta-spark==4.0.*",
+    "pytest>=8",
+    "ruff>=0.6",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N"]
+ignore = ["E501", "N812"]  # N812: a "functions as F" a PySpark bevett konvenciója
+
+[tool.ruff.lint.per-file-ignores]
+# Databricks job-notebookok: a sys.path beállítása az import előtt kell (E402),
+# a spark és dbutils a futtatókörnyezet adja (F821).
+"jobs/*.ipynb" = ["E402", "F821", "N811"]
