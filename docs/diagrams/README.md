@@ -99,4 +99,3 @@ erDiagram
 | [`dashboard_1_overview.png`](../images/dashboard_1_overview.png) | Dashboard – áttekintés |
 | [`dashboard_2_machines.png`](../images/dashboard_2_machines.png) | Dashboard – gépek |
 | [`dashboard_3_downtime.png`](../images/dashboard_3_downtime.png) | Dashboard – állásidő-elemzés, Pareto |
-| [`original_training_plan.png`](../images/original_training_plan.png) | Az eredeti képzési terv, amelyből a kurzus kiindult |
